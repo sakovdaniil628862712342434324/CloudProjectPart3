@@ -1,0 +1,13 @@
+{
+  "deployedAt": "2026-11-29T22:13:23.712052+00:00",
+  "resourceGroup": "phase3-rg",
+  "location": "canadacentral",
+  "storageAccount": "daniilp3st7cce2a",
+  "datasetBlob": "datasets/All_Diets.csv",
+  "cacheContainer": "cache",
+  "cosmosAccount": "daniilp3-users-7cce2a",
+  "functionApp": "daniilp3-func-7cce2a",
+  "functionApiUrl": "https://daniilp3-func-7cce2a.azurewebsites.net/api",
+  "healthUrl": "https://daniilp3-func-7cce2a.azurewebsites.net/api/health",
+  "dashboardUrl": "https://daniilp3-web-7cce2a.azurewebsites.net"
+}

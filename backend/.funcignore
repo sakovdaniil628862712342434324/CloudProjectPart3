@@ -1,0 +1,7 @@
+local.settings.json
+tests/
+dev_server.py
+requirements-dev.txt
+.funcignore
+__pycache__/
+.venv/

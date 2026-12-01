@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nutritional Insights</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.0.0/dist/tailwind.min.css" rel="stylesheet">
+    <link href="css/app.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.js" defer></script>
+    <script src="js/config.js" defer></script>
+    <script src="js/app.js" defer></script>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <header class="bg-blue-600 p-4 text-white">
+        <div class="container mx-auto flex flex-wrap items-center justify-between gap-2">
+            <h1 class="text-3xl font-semibold">Nutritional Insights</h1>
+            <div class="flex items-center gap-4">
+                <div id="userBox" class="hidden flex items-center gap-3 text-sm">
+                    <div class="text-right">
+                        <p id="userName" class="font-semibold"></p>
+                        <p class="text-blue-100 text-xs"><span id="userEmail"></span> · <span id="userProvider"></span></p>
+                    </div>
+                    <button id="logoutBtn" class="bg-white text-blue-700 py-1 px-3 rounded font-semibold hover:bg-blue-50">Logout</button>
+                </div>
+                <div class="flex items-center gap-2 text-sm">
+                    <span id="statusDot" class="status-dot status-pending" aria-hidden="true"></span>
+                    <span id="statusText">Connecting to Azure Function…</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Login gate: the dashboard below stays hidden until a session exists -->
+    <main id="loginScreen" class="container mx-auto p-6 max-w-md">
+        <div class="bg-white shadow-lg rounded-lg p-6 mt-10">
+            <h2 class="text-2xl font-semibold mb-2">Sign in to view the dashboard</h2>
+            <p class="text-sm text-gray-600 mb-4">Register with email and password, or use your GitHub account.</p>
+            <div id="loginAlert" class="hidden mb-4 p-3 rounded border border-red-300 bg-red-50 text-red-800 text-sm" role="alert"></div>
+            <div class="flex gap-2 mb-4">
+                <button id="tabLogin" class="flex-1 py-2 rounded bg-blue-600 text-white font-semibold">Login</button>
+                <button id="tabRegister" class="flex-1 py-2 rounded bg-gray-200 font-semibold">Register</button>
+            </div>
+            <div id="nameRow" class="hidden mb-3">
+                <label class="block text-sm text-gray-600 mb-1" for="authName">Name</label>
+                <input id="authName" type="text" autocomplete="name" class="p-2 border rounded w-full" placeholder="Your name">
+            </div>
+            <div class="mb-3">
+                <label class="block text-sm text-gray-600 mb-1" for="authEmail">Email</label>
+                <input id="authEmail" type="email" autocomplete="email" class="p-2 border rounded w-full" placeholder="you@example.com">
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm text-gray-600 mb-1" for="authPassword">Password</label>
+                <input id="authPassword" type="password" autocomplete="current-password" class="p-2 border rounded w-full" placeholder="At least 8 characters">
+            </div>
+            <button id="loginBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded font-semibold">Login</button>
+            <button id="registerBtn" class="hidden w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded font-semibold">Create account</button>
+            <div class="flex items-center gap-3 my-4 text-gray-400 text-xs"><span class="flex-1 border-t"></span>OR<span class="flex-1 border-t"></span></div>
+            <button id="githubBtn" class="w-full bg-gray-900 hover:bg-black text-white py-2 px-4 rounded font-semibold">Login with GitHub</button>
+            <button id="googleBtn" class="w-full mt-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 py-2 px-4 rounded font-semibold">Login with Google</button>
+            <div id="totpRow" class="hidden mt-4">
+                <label class="block text-sm text-gray-600 mb-1" for="totpCode">Two-factor code (authenticator app)</label>
+                <input id="totpCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="p-2 border rounded w-full" placeholder="6-digit code">
+                <button id="totpBtn" class="w-full mt-2 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded font-semibold">Verify code</button>
+            </div>
+            <p class="text-xs text-gray-500 mt-4">Passwords are stored as salted PBKDF2 hashes in an encrypted Azure Cosmos DB. Sessions use bearer tokens. Optional TOTP two-factor available after login.</p>
+        </div>
+    </main>
+
+    <div id="dashboard" class="hidden">
+    <!-- Function metadata strip: execution time and data source of the latest call -->
+    <div class="bg-white border-b">
+        <dl id="metaStrip" class="container mx-auto px-6 py-3 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 text-sm">
+            <div><dt class="meta-label">Function execution</dt><dd id="metaExec" class="meta-value">–</dd></div>
+            <div><dt class="meta-label">Round trip</dt><dd id="metaRoundTrip" class="meta-value">–</dd></div>
+            <div><dt class="meta-label">Data cache</dt><dd id="metaCache" class="meta-value">–</dd></div>
+            <div><dt class="meta-label">Blob source</dt><dd id="metaBlob" class="meta-value truncate">–</dd></div>
+            <div><dt class="meta-label">Blob last modified</dt><dd id="metaBlobModified" class="meta-value">–</dd></div>
+            <div><dt class="meta-label">Served by</dt><dd id="metaInstance" class="meta-value truncate">–</dd></div>
+        </dl>
+    </div>
+
+    <main class="container mx-auto p-6">
+        <div id="alert" class="hidden mb-6 p-4 rounded-lg border border-red-300 bg-red-50 text-red-800" role="alert"></div>
+
+        <section class="mb-8" aria-labelledby="summaryHeading">
+            <h2 id="summaryHeading" class="sr-only">Summary</h2>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="tile"><p class="tile-label">Recipes analysed</p><p id="sumRecipes" class="tile-value">–</p><p id="sumRecipesSub" class="tile-sub">&nbsp;</p></div>
+                <div class="tile"><p id="sumTopLabel" class="tile-label">Highest-protein diet</p><p id="sumTopDiet" class="tile-value">–</p><p id="sumTopDietSub" class="tile-sub">&nbsp;</p></div>
+                <div class="tile"><p class="tile-label">Average macros per recipe</p><p id="sumMacros" class="tile-value">–</p><p class="tile-sub">protein / carbs / fat (g)</p></div>
+                <div class="tile"><p class="tile-label">Median protein : carbs</p><p id="sumRatio" class="tile-value">–</p><p id="sumRatioSub" class="tile-sub">&nbsp;</p></div>
+            </div>
+        </section>
+
+        <section class="mb-8">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+                <h2 class="text-2xl font-semibold">Explore Nutritional Insights</h2>
+                <p id="chartScope" class="text-sm text-gray-600"></p>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white p-4 shadow-lg rounded-lg">
+                    <h3 class="font-semibold">Bar Chart</h3>
+                    <p class="text-sm text-gray-600">Average macronutrient content by diet type.</p>
+                    <div class="chart-box"><canvas id="barChart" aria-label="Average macronutrients by diet type" role="img"></canvas></div>
+                </div>
+
+                <div class="bg-white p-4 shadow-lg rounded-lg">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="font-semibold">Scatter Plot</h3>
+                            <p class="text-sm text-gray-600">Nutrient relationships: protein vs carbs per recipe (sample).</p>
+                        </div>
+                        <label class="text-sm text-gray-600 flex items-center gap-1 whitespace-nowrap">
+                            <input id="scatterLog" type="checkbox"> Log scale
+                        </label>
+                    </div>
+                    <div class="chart-box"><canvas id="scatterPlot" aria-label="Protein versus carbs scatter plot" role="img"></canvas></div>
+                </div>
+
+                <div class="bg-white p-4 shadow-lg rounded-lg">
+                    <h3 class="font-semibold">Heatmap</h3>
+                    <p class="text-sm text-gray-600">Nutrient correlations (Pearson r between macronutrients).</p>
+                    <div id="heatmap" class="chart-box heatmap" role="img" aria-label="Correlation heatmap"></div>
+                </div>
+
+                <div class="bg-white p-4 shadow-lg rounded-lg">
+                    <h3 class="font-semibold">Pie Chart</h3>
+                    <p id="pieCaption" class="text-sm text-gray-600">Recipe distribution by diet type.</p>
+                    <div class="chart-box"><canvas id="pieChart" aria-label="Recipe distribution" role="img"></canvas></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="mb-8">
+            <h2 class="text-2xl font-semibold mb-4">Filters and Data Interaction</h2>
+            <div class="flex flex-wrap items-end gap-4">
+                <label class="w-full sm:w-auto">
+                    <span class="block text-sm text-gray-600 mb-1">Search recipes</span>
+                    <input id="searchInput" type="search" placeholder="Search by diet type, recipe or cuisine" class="p-2 border rounded w-full sm:w-80">
+                </label>
+                <label class="w-full sm:w-auto">
+                    <span class="block text-sm text-gray-600 mb-1">Diet type</span>
+                    <select id="dietSelect" class="p-2 border rounded w-full sm:w-56">
+                        <option value="all">All Diet Types</option>
+                    </select>
+                </label>
+                <label class="w-full sm:w-auto">
+                    <span class="block text-sm text-gray-600 mb-1">Sort recipes by</span>
+                    <select id="sortSelect" class="p-2 border rounded w-full sm:w-auto">
+                        <option value="protein:desc">Protein (high → low)</option>
+                        <option value="carbs:desc">Carbs (high → low)</option>
+                        <option value="fat:desc">Fat (high → low)</option>
+                        <option value="protein:asc">Protein (low → high)</option>
+                        <option value="name:asc">Name (A → Z)</option>
+                    </select>
+                </label>
+                <button id="resetBtn" class="py-2 px-4 rounded border bg-white hover:bg-gray-50">Reset filters</button>
+            </div>
+        </section>
+
+        <section class="mb-8">
+            <h2 class="text-2xl font-semibold mb-4">API Data Interaction</h2>
+            <div class="flex flex-wrap items-center gap-4">
+                <button id="insightsBtn" class="api-btn bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded">Get Nutritional Insights</button>
+                <button id="recipesBtn" class="api-btn bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded">Get Recipes</button>
+                <span class="inline-flex items-center gap-2">
+                    <button id="clustersBtn" class="api-btn bg-purple-600 hover:bg-purple-700 text-white py-2 px-4 rounded">Get Clusters</button>
+                    <label class="text-sm text-gray-600">k
+                        <select id="kSelect" class="p-1 border rounded ml-1">
+                            <option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option>
+                        </select>
+                    </label>
+                </span>
+            </div>
+            <p class="text-sm text-gray-600 mt-2">All results are served from the precomputed cache. Cleaning and calculation run only when All_Diets.csv changes in Blob Storage (blob trigger).</p>
+
+            <div id="recipesPanel" class="hidden mt-6 bg-white shadow-lg rounded-lg overflow-hidden">
+                <div class="p-4 border-b flex flex-wrap justify-between gap-2">
+                    <h3 class="font-semibold">Recipes</h3>
+                    <p id="recipesCaption" class="text-sm text-gray-600"></p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-50 text-left text-gray-600">
+                            <tr>
+                                <th class="px-4 py-2">Recipe</th>
+                                <th class="px-4 py-2">Diet</th>
+                                <th class="px-4 py-2">Cuisine</th>
+                                <th class="px-4 py-2 text-right">Protein (g)</th>
+                                <th class="px-4 py-2 text-right">Carbs (g)</th>
+                                <th class="px-4 py-2 text-right">Fat (g)</th>
+                                <th class="px-4 py-2 text-right">Protein : carbs</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recipesBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="clustersPanel" class="hidden mt-6 bg-white shadow-lg rounded-lg p-4">
+                <div class="flex flex-wrap justify-between gap-2">
+                    <h3 class="font-semibold">Recipe clusters (k-means on macro profile)</h3>
+                    <p id="clustersCaption" class="text-sm text-gray-600"></p>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-4">
+                    <div class="chart-box"><canvas id="clusterChart" aria-label="Recipe clusters, protein vs fat" role="img"></canvas></div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead class="bg-gray-50 text-left text-gray-600">
+                                <tr>
+                                    <th class="px-3 py-2">Cluster</th>
+                                    <th class="px-3 py-2 text-right">Recipes</th>
+                                    <th class="px-3 py-2 text-right">Avg P / C / F (g)</th>
+                                    <th class="px-3 py-2">Most common diet</th>
+                                </tr>
+                            </thead>
+                            <tbody id="clustersBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="mb-8">
+            <h2 class="text-2xl font-semibold mb-4">Pagination</h2>
+            <div class="flex flex-wrap justify-center items-center gap-2 mt-4" id="pagination" aria-label="Recipe pages">
+                <button class="px-3 py-1 bg-gray-300 rounded" disabled>Previous</button>
+                <button class="px-3 py-1 bg-gray-300 rounded" disabled>Next</button>
+            </div>
+            <p id="pageInfo" class="text-center text-sm text-gray-600 mt-2">Load recipes to page through results.</p>
+        </section>
+
+        <section class="mb-8">
+            <h2 class="text-2xl font-semibold mb-4">Security &amp; Compliance</h2>
+            <div class="bg-white shadow-lg rounded-lg p-4">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                    <p class="text-sm text-gray-600">Live status from the deployed Azure configuration (<code>/api/security</code>), not hardcoded claims.</p>
+                    <button id="securityRefreshBtn" class="py-1 px-3 rounded border bg-white hover:bg-gray-50 text-sm">Refresh</button>
+                </div>
+                <div id="securityChecks" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                    <p class="text-gray-500">Loading security status…</p>
+                </div>
+                <div id="totpPanel" class="hidden mt-4 border-t pt-4">
+                    <h3 class="font-semibold mb-1">Two-factor authentication (TOTP)</h3>
+                    <p id="totpStatus" class="text-sm text-gray-600 mb-2"></p>
+                    <div id="totpActions" class="flex flex-wrap items-center gap-2">
+                        <button id="totpSetupBtn" class="py-1 px-3 rounded bg-blue-600 text-white text-sm font-semibold">Set up 2FA</button>
+                        <input id="totpEnableCode" type="text" inputmode="numeric" maxlength="6" class="hidden p-1 border rounded w-28 text-sm" placeholder="6-digit code">
+                        <button id="totpEnableBtn" class="hidden py-1 px-3 rounded bg-green-600 text-white text-sm font-semibold">Enable</button>
+                        <button id="totpDisableBtn" class="hidden py-1 px-3 rounded bg-red-600 text-white text-sm font-semibold">Disable</button>
+                    </div>
+                    <p id="totpSecret" class="hidden mt-2 text-xs text-gray-600 break-all"></p>
+                    <p id="totpAlert" class="hidden mt-2 text-sm text-red-700"></p>
+                </div>
+                <div class="mt-4 border-t pt-4">
+                    <h3 class="font-semibold mb-1">Your data (GDPR)</h3>
+                    <p class="text-sm text-gray-600 mb-2">We store only your name, email, password hash and session hashes. Delete your account to erase the whole record from the database immediately.</p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="deleteAccountBtn" class="py-1 px-3 rounded bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">Delete my account</button>
+                        <span id="deleteConfirm" class="hidden inline-flex items-center gap-2 text-sm">
+                            <span class="text-red-700 font-semibold">Erase everything and sign out?</span>
+                            <button id="deleteYesBtn" class="py-1 px-3 rounded bg-red-700 hover:bg-red-800 text-white text-sm font-semibold">Yes, delete</button>
+                            <button id="deleteNoBtn" class="py-1 px-3 rounded border bg-white hover:bg-gray-50 text-sm">Cancel</button>
+                        </span>
+                    </div>
+                    <p id="deleteAlert" class="hidden mt-2 text-sm text-red-700"></p>
+                </div>
+            </div>
+        </section>
+
+        <section class="mb-8">
+            <h2 class="text-2xl font-semibold mb-4">Cloud Resource Cleanup</h2>
+            <div class="bg-white shadow-lg rounded-lg p-4">
+                <p class="text-sm text-gray-600 mb-3">Cloud resources are managed as one resource group and removed with a guarded script after grading. Nothing is deleted from this page: run it on the deployment machine (VPS) and type the resource group name to confirm.</p>
+                <pre id="cleanupCmd" class="bg-gray-900 text-green-400 text-xs p-3 rounded overflow-x-auto mb-3">bash infra/teardown.sh --resource-group phase3-rg</pre>
+                <button id="cleanupInfoBtn" class="bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded font-semibold">Clean Up Resources (how)</button>
+                <div id="cleanupInfo" class="hidden mt-3 text-sm text-gray-700 border-t pt-3">
+                    <p class="mb-2"><strong>1.</strong> On the VPS: <code>cd ~/phase3/repo</code></p>
+                    <p class="mb-2"><strong>2.</strong> Run <code>bash infra/teardown.sh</code> - it lists every resource in the group and asks you to type the resource group name (<code>phase3-rg</code>) to confirm. Any other input aborts.</p>
+                    <p class="mb-2"><strong>3.</strong> Deletion is async; verify with <code>az group show --name phase3-rg</code> until it reports "not found".</p>
+                    <p class="text-red-700 font-semibold">Only run this AFTER grading is complete - it deletes the Function App, storage, Cosmos DB and dashboard.</p>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="text-2xl font-semibold mb-4">Request Log</h2>
+            <div class="bg-white shadow-lg rounded-lg overflow-x-auto">
+                <table class="min-w-full text-sm">
+                    <thead class="bg-gray-50 text-left text-gray-600">
+                        <tr>
+                            <th class="px-4 py-2">Time</th>
+                            <th class="px-4 py-2">Request</th>
+                            <th class="px-4 py-2">Status</th>
+                            <th class="px-4 py-2 text-right">Function ms</th>
+                            <th class="px-4 py-2 text-right">Round trip ms</th>
+                            <th class="px-4 py-2">Cache</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logBody">
+                        <tr><td colspan="6" class="px-4 py-3 text-gray-500">No requests yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-xs text-gray-500 mt-2">API endpoint: <code id="apiBase"></code></p>
+        </section>
+    </main>
+    </div>
+
+    <footer class="bg-blue-600 p-4 text-white text-center mt-10">
+        <p>&copy; 2026 Nutritional Insights. All Rights Reserved.</p>
+    </footer>
+
+</body>
+</html>

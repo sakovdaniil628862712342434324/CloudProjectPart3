@@ -1,0 +1,14 @@
+# Local settings and secrets (deployment-outputs.json IS committed: names/URLs only, no secrets)
+backend/local.settings.json
+infra/oauth.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

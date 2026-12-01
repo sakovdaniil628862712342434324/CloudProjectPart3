@@ -1,0 +1,6 @@
+# Installed by the remote build on Azure (az functionapp deployment source config-zip --build-remote true).
+azure-functions==2.3.0
+azure-storage-blob==12.31.1
+azure-cosmos==4.14.2
+pandas==3.1.0
+numpy==2.5.4
