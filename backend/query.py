@@ -1,8 +1,4 @@
-"""Recipe filtering/search/sort/pagination over the precomputed cleaned records (no pandas needed).
-
-The blob trigger already cleaned and stored every recipe as a JSON record; interactive queries are
-plain list operations on that cache, so a request never touches the raw CSV or recomputes analysis.
-"""
+"""Filter, search, sort, and paginate cached recipe records."""
 
 
 def _num(value, digits=2):

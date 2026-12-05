@@ -1,4 +1,3 @@
-"""In-memory fake of the Azure Blob SDK surface used by pipeline/cache (no Azure, no Azurite)."""
 from datetime import datetime, timezone
 
 

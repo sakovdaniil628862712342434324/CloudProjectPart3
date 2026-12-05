@@ -1,21 +1,4 @@
-"""Phase 3 API: cache-only data endpoints, blob-triggered rebuild, email/password + GitHub/Google OAuth + TOTP 2FA.
-
-Data flow: All_Diets.csv changes -> blob trigger -> pipeline.rebuild() cleans + precomputes ONCE ->
-HTTP handlers serve the precomputed JSON from the blob/memory cache. No request ever recomputes.
-
-GET  /api/health                    public: settings, blob + cache status
-GET  /api/security                  public: compliance panel feed derived from live app settings
-POST /api/auth/register             {email, password, name} -> {token, user}
-POST /api/auth/login                {email, password} -> {token, user} or {twoFactorRequired, pending}
-POST /api/auth/2fa/verify           {email, pending, code} -> {token, user}
-POST /api/auth/2fa/setup|enable|disable   Bearer: TOTP enrollment lifecycle
-GET  /api/auth/me                   Bearer token -> {user}
-POST /api/auth/logout               Bearer token -> {ok}
-DELETE /api/auth/account            Bearer token -> {ok, deleted}: GDPR erasure, user document + all sessions removed
-GET  /api/auth/github|google/start      302 to provider authorize
-GET  /api/auth/github|google/callback   code exchange -> 302 to dashboard with token
-GET  /api/insights|recipes|clusters Bearer token required; served from precomputed cache
-"""
+"""Phase 3 HTTP API: blob-triggered cache rebuild, auth (password, OAuth, TOTP), read-only data routes."""
 import json
 import logging
 import os
@@ -338,19 +321,5 @@ def security(req: func.HttpRequest) -> func.HttpResponse:
 	cfg = pipeline.settings()
 	ucfg = users.settings()
 	account = cfg["connection"].split("AccountName=")[-1].split(";")[0] if "AccountName=" in cfg["connection"] else ""
-	checks = [
-		{"id": "transport", "label": "HTTPS-only API + dashboard", "ok": True, "detail": "azurewebsites.net enforces HTTPS; deploy.sh sets https-only + TLS 1.2 on both apps"},
-		{"id": "storage", "label": "Private blob containers", "ok": bool(cfg["connection"]), "detail": f"{account or 'storage'}: datasets + cache containers created with public access off"},
-		{"id": "encryption", "label": "User DB encrypted at rest", "ok": bool(ucfg["connection"]), "detail": "Cosmos DB NoSQL (serverless), service-managed encryption at rest" if ucfg["connection"] else "USERS_COSMOS_CONNECTION not set"},
-		{"id": "passwords", "label": "Passwords: salted PBKDF2-HMAC-SHA256", "ok": True, "detail": f"{users.ITERATIONS:,} iterations, 16-byte per-user salt; plaintext never stored"},
-		{"id": "sessions", "label": "Sessions: only SHA-256 token hashes stored", "ok": bool(ucfg["connection"]), "detail": "32-byte random bearer tokens, 7-day expiry; DB leak cannot replay sessions"},
-		{"id": "access", "label": "Access control: bearer-gated data API", "ok": True, "detail": "insights/recipes/clusters require a valid session (401 otherwise); only health/security/auth are public"},
-		{"id": "oauth_github", "label": "GitHub OAuth (authorization-code flow)", "ok": oauth.configured("github"), "detail": "client id/secret in app settings only" if oauth.configured("github") else "set GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET (infra/oauth.env)"},
-		{"id": "oauth_google", "label": "Google OAuth (authorization-code flow)", "ok": oauth.configured("google"), "detail": "client id/secret in app settings only" if oauth.configured("google") else "set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (infra/oauth.env)"},
-		{"id": "twofactor", "label": "TOTP two-factor (opt-in, RFC 6238)", "ok": bool(ucfg["connection"]), "detail": "6-digit codes, 30s period; enable per account after login"},
-		{"id": "secrets", "label": "Secrets never in the repo", "ok": True, "detail": "connection strings + OAuth secrets live in app settings; oauth.env and local.settings.json gitignored"},
-		{"id": "cors", "label": "CORS locked to the dashboard origin", "ok": bool(os.environ.get("DASHBOARD_URL")), "detail": os.environ.get("DASHBOARD_URL") or "DASHBOARD_URL not set (deploy.sh step 10)"},
-		{"id": "cache", "label": "Data endpoints read-only from precomputed cache", "ok": True, "detail": "cleaning + calculation run only in the blob trigger, once per CSV version"},
-		{"id": "compliance", "label": "Compliance: GDPR data minimisation + erasure", "ok": bool(ucfg["connection"]), "detail": "stores only name, email, password hash, session hashes (opt-in TOTP secret); DELETE /api/auth/account erases the whole record on demand" if ucfg["connection"] else "USERS_COSMOS_CONNECTION not set"},
-	]
+	checks = [{"id": "transport", "label": "HTTPS-only API + dashboard", "ok": True, "detail": "azurewebsites.net enforces HTTPS; deploy.sh sets https-only + TLS 1.2 on both apps"}, {"id": "storage", "label": "Private blob containers", "ok": bool(cfg["connection"]), "detail": f"{account or 'storage'}: datasets + cache containers created with public access off"}, {"id": "encryption", "label": "User DB encrypted at rest", "ok": bool(ucfg["connection"]), "detail": "Cosmos DB NoSQL (serverless), service-managed encryption at rest" if ucfg["connection"] else "USERS_COSMOS_CONNECTION not set"}, {"id": "passwords", "label": "Passwords: salted PBKDF2-HMAC-SHA256", "ok": True, "detail": f"{users.ITERATIONS:,} iterations, 16-byte per-user salt; plaintext never stored"}, {"id": "sessions", "label": "Sessions: only SHA-256 token hashes stored", "ok": bool(ucfg["connection"]), "detail": "32-byte random bearer tokens, 7-day expiry; DB leak cannot replay sessions"}, {"id": "access", "label": "Access control: bearer-gated data API", "ok": True, "detail": "insights/recipes/clusters require a valid session (401 otherwise); only health/security/auth are public"}, {"id": "oauth_github", "label": "GitHub OAuth (authorization-code flow)", "ok": oauth.configured("github"), "detail": "client id/secret in app settings only" if oauth.configured("github") else "set GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET (infra/oauth.env)"}, {"id": "oauth_google", "label": "Google OAuth (authorization-code flow)", "ok": oauth.configured("google"), "detail": "client id/secret in app settings only" if oauth.configured("google") else "set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (infra/oauth.env)"}, {"id": "twofactor", "label": "TOTP two-factor (opt-in, RFC 6238)", "ok": bool(ucfg["connection"]), "detail": "6-digit codes, 30s period; enable per account after login"}, {"id": "secrets", "label": "Secrets never in the repo", "ok": True, "detail": "connection strings + OAuth secrets live in app settings; oauth.env and local.settings.json gitignored"}, {"id": "cors", "label": "CORS locked to the dashboard origin", "ok": bool(os.environ.get("DASHBOARD_URL")), "detail": os.environ.get("DASHBOARD_URL") or "DASHBOARD_URL not set (deploy.sh step 10)"}, {"id": "cache", "label": "Data endpoints read-only from precomputed cache", "ok": True, "detail": "cleaning + calculation run only in the blob trigger, once per CSV version"}, {"id": "compliance", "label": "Compliance: GDPR data minimisation + erasure", "ok": bool(ucfg["connection"]), "detail": "stores only name, email, password hash, session hashes (opt-in TOTP secret); DELETE /api/auth/account erases the whole record on demand" if ucfg["connection"] else "USERS_COSMOS_CONNECTION not set"}, ]
 	return _json({"checks": checks, "generatedAt": datetime.now(timezone.utc).isoformat(), "instance": _instance()})

@@ -1,16 +1,4 @@
-"""OAuth web flows (real authorization-code exchange, stdlib urllib only): GitHub + Google.
-
-App settings:
-  GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET   GitHub OAuth App
-  GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET   Google OAuth client (Web application)
-  OAUTH_REDIRECT_BASE   public API base, e.g. https://<func>.azurewebsites.net/api (callback = base + /auth/<provider>/callback)
-  DASHBOARD_URL         where to send the browser after login, e.g. https://<web>.azurewebsites.net
-
-State tokens are random with a 10 minute TTL, stored in Cosmos DB (oauthstate container) so any
-Function instance can complete the callback; falls back to in-memory when Cosmos is not configured (unit tests).
-EasyAuth-ready: users are keyed by verified email with a provider field, so switching the exchange
-step to App Service EasyAuth later keeps every user document and session unchanged.
-"""
+"""GitHub and Google OAuth authorization-code flows (stdlib HTTP; env: GITHUB_*, GOOGLE_*, OAUTH_REDIRECT_BASE, DASHBOARD_URL)."""
 import json
 import os
 import secrets
@@ -36,7 +24,7 @@ def _cosmos_states():
 	if _state_container is None:
 		cfg = users.settings()
 		db = CosmosClient.from_connection_string(cfg["connection"]).create_database_if_not_exists(cfg["database"])
-		_state_container = db.create_container_if_not_exists(id="oauthstate", partition_key=PartitionKey(path="/id"), default_ttl=STATE_TTL) # Cosmos TTL reaps abandoned states server-side
+		_state_container = db.create_container_if_not_exists(id="oauthstate", partition_key=PartitionKey(path="/id"), default_ttl=STATE_TTL)  # Cosmos TTL reaps abandoned states server-side
 	return _state_container
 
 
@@ -97,7 +85,7 @@ def _take_state(state):
 			item = container.read_item(state, partition_key=state)
 		except CosmosResourceNotFoundError:
 			raise ValueError("invalid or expired OAuth state, start the login again")
-		container.delete_item(state, partition_key=state) # single use: consume before validating so a replayed callback cannot pass
+		container.delete_item(state, partition_key=state)  # single use: consume before validating so a replayed callback cannot pass
 		expiry = item["expiry"]
 	else:
 		with _lock:

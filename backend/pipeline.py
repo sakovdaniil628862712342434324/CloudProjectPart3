@@ -1,16 +1,4 @@
-"""Blob-backed cache for Phase 3: cleaning and result calculation happen ONLY when All_Diets.csv changes.
-
-The blob trigger (function_app.py) calls pipeline.rebuild() on every source change. rebuild() cleans the
-raw CSV once, writes the cleaned CSV back to blob storage, precomputes every visualization payload
-(insights per diet, clusters per diet per k) and stores them as JSON blobs under a version prefix keyed
-by the source blob's etag. HTTP handlers read those JSON blobs (cache.py) and never recompute.
-
-App settings (environment variables):
-  DIETS_STORAGE_CONNECTION  connection string of the dataset storage account (falls back to AzureWebJobsStorage)
-  DIETS_CONTAINER           source container, default "datasets"
-  DIETS_BLOB                source blob, default "All_Diets.csv"
-  DIETS_CACHE_CONTAINER     container for cleaned CSV + precomputed JSON, default "cache"
-"""
+"""Clean + precompute dataset artifacts on blob change; keyed by source etag (see env: DIETS_*)."""
 import hashlib
 import io
 import json

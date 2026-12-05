@@ -1,9 +1,4 @@
-"""TOTP two-factor scaffolding (RFC 6238, stdlib only): base32 secret, 6-digit codes, 30s period.
-
-Opt-in per user; the secret lives in the encrypted Cosmos user document next to the password hash.
-EasyAuth-ready: if the app later moves to App Service EasyAuth, the same email-keyed user documents
-and provider field carry over unchanged (EasyAuth just replaces the code-exchange step).
-"""
+"""RFC 6238 TOTP: base32 secret, six-digit codes, thirty-second step (stdlib only)."""
 import base64
 import hashlib
 import hmac

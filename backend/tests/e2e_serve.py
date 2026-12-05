@@ -1,10 +1,3 @@
-"""E2E helper: serve the REAL frontend + REAL function handlers on the VPS with faked blob/Cosmos backends.
-
-Run detached:  setsid bash -c '~/phase3/venv/bin/python backend/tests/e2e_serve.py > /tmp/e2e-serve.log 2>&1' < /dev/null &
-API on 0.0.0.0:7071, dashboard on 0.0.0.0:4280 (config.js is served pointing at http://<vps>:7071/api).
-Seed: data/All_Diets.csv (7806 rows). Upload new versions by writing to the FakeStore via /__upload?file=...
-(admin helper, faked storage only). Nothing here touches Azure; stop with pkill -f e2e_serve.
-"""
 import json
 import os
 import sys
@@ -19,7 +12,7 @@ ROOT = BACKEND.parent
 sys.path.insert(0, str(BACKEND))
 sys.path.insert(0, str(HERE))
 
-HOST = "107.174.95.31"
+HOST = "127.0.0.1"
 API_PORT = 7071
 WEB_PORT = 4280
 API = f"http://{HOST}:{API_PORT}/api"
@@ -85,6 +78,6 @@ class WebHandler(SimpleHTTPRequestHandler):
 
 
 web_server = ThreadingHTTPServer(("0.0.0.0", WEB_PORT), WebHandler)
-print(f"API {API}  dashboard http://{HOST}:{WEB_PORT}  (faked Azure; /__upload?file=All_Diets_v2.csv fires the trigger)")
+print(f"API {API}  dashboard http://{HOST}:{WEB_PORT}  (local doubles; /__upload?file=All_Diets_v2.csv fires the trigger)")
 threading.Thread(target=web_server.serve_forever, daemon=True).start()
 api_server.serve_forever()

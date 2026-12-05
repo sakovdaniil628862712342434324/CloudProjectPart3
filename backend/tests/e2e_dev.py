@@ -1,12 +1,3 @@
-"""Full-stack E2E on the VPS without Azure: real dev_server HTTP + real frontend + faked blob/Cosmos backends.
-
-Run: ~/phase3/venv/bin/python backend/tests/e2e_dev.py   (from the repo root; needs the dev venv only)
-Starts dev_server.py on 127.0.0.1:7071 with FakeStore (seeded from data/All_Diets.csv) and FakeContainer,
-serves frontend/ on 127.0.0.1:4280 with config.js pointing at the API, then exercises the whole stack:
-health, security panel, register/login/me/logout, TOTP setup/enable/login-verify, diet filter, keyword
-search, sort, pagination, clusters, 401 gating, GDPR account erasure, and a v2 source upload -> exactly one cache rebuild.
-Every check prints PASS/FAIL; exits nonzero on any failure. No Azure resources are touched.
-"""
 import json
 import os
 import sys
@@ -94,7 +85,7 @@ def main():
 
 	web_server = ThreadingHTTPServer(("127.0.0.1", WEB_PORT), WebHandler)
 	threading.Thread(target=web_server.serve_forever, daemon=True).start()
-	print(f"API on {API}  ·  dashboard on {WEB}  (VPS-local, faked storage/Cosmos)")
+	print(f"API on {API}  ·  dashboard on {WEB}  (local; in-memory storage/Cosmos)")
 
 	# 1. Health: public; first read cold-builds the cache exactly once (documented "rebuild" fallback).
 	status, health = call("health")
@@ -242,7 +233,7 @@ def main():
 	if FAILURES:
 		print(f"E2E FAILED: {len(FAILURES)} check(s): {FAILURES}")
 		sys.exit(1)
-	print("E2E OK: full stack verified on the VPS (real HTTP + real frontend + faked Azure)")
+	print("E2E OK: full stack verified locally (HTTP API + frontend + in-memory Azure doubles)")
 	api_server.shutdown()
 	web_server.shutdown()
 

@@ -1,8 +1,7 @@
 #!/bin/bash
-# CPSY 300 Phase 3: provision + deploy everything to Azure from Linux (VPS). Idempotent, safe to re-run.
+# CPSY 300 Phase 3: provision + deploy to Azure. Idempotent; safe to re-run.
 # Usage: bash infra/deploy.sh [--resource-group NAME] [--location canadacentral] [--prefix daniilp3] [--skip-frontend] [--allow-local-dev]
-# Requires: az login (VPS), zip, python3 (for the deterministic suffix). GitHub OAuth secrets are read from
-# infra/oauth.env (GITHUB_CLIENT_ID=... GITHUB_CLIENT_SECRET=...) if present; never commit that file.
+# Requires: az login, zip, python3. OAuth secrets from infra/oauth.env if present (gitignored).
 set -euo pipefail
 
 RG="phase3-rg"
@@ -149,7 +148,7 @@ if [[ $SKIP_FRONTEND == 0 ]]; then
 
 	step "10. CORS + dashboard URL + config.js"
 	ORIGINS=("https://$WEB_HOST")
-	[[ $ALLOW_LOCAL_DEV == 1 ]] && ORIGINS+=("http://localhost:4280" "http://127.0.0.1:4280" "http://107.174.95.31:4280")
+	[[ $ALLOW_LOCAL_DEV == 1 ]] && ORIGINS+=("http://localhost:4280" "http://127.0.0.1:4280")
 	az functionapp cors add --name "$FUNC" --resource-group "$RG" --allowed-origins "${ORIGINS[@]}" -o none
 	az functionapp config appsettings set --name "$FUNC" --resource-group "$RG" --settings "DASHBOARD_URL=https://$WEB_HOST" -o none
 	cat > "$ROOT/frontend/js/config.js" <<EOF

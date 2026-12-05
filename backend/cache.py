@@ -1,9 +1,4 @@
-"""Read-side cache: HTTP handlers fetch precomputed JSON blobs, never recompute.
-
-Two layers: a warm in-process dict keyed by cache version (so repeat calls skip even the blob read),
-and the blob cache itself written by pipeline.rebuild() when All_Diets.csv changes. meta.cache reports
-"memory" (warm dict), "blob" (JSON blob fetch) or "rebuild" (cold: no cache existed, built once inline).
-"""
+"""Serve precomputed JSON from memory or blob; never run analysis on the request path."""
 import json
 import threading
 import time

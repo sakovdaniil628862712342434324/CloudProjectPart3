@@ -1,15 +1,4 @@
-"""User store + auth: Cosmos DB (NoSQL, serverless) with PBKDF2 password hashing and bearer sessions.
-
-Cosmos DB encrypts all data at rest with service-managed keys by default; we never store a plaintext
-password, only salt + PBKDF2-HMAC-SHA256 (600k iterations, OWASP 2023+ guidance). Session tokens are
-random 32-byte secrets; the DB keeps only their SHA-256 hash, so a DB leak cannot replay sessions.
-Opt-in TOTP two-factor (twofactor.py) guards password logins; OAuth users rely on their provider 2FA.
-
-App settings:
-  USERS_COSMOS_CONNECTION  Cosmos DB connection string (AccountEndpoint=...;AccountKey=...;)
-  USERS_COSMOS_DATABASE    default "nutritionalinsights"
-  USERS_COSMOS_CONTAINER   default "users", partition key /email
-"""
+"""Cosmos user store: PBKDF2 passwords, hashed sessions, TOTP, OAuth linkage (env: USERS_COSMOS_*)."""
 import hashlib
 import hmac
 import os

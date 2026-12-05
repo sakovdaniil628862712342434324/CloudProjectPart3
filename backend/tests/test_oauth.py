@@ -1,4 +1,4 @@
-"""OAuth web flows: state lifecycle, code exchange, email fallback, dashboard redirect (network faked)."""
+"""OAuth flows: state, code exchange, email fallback, redirect (stubbed HTTP)."""
 import urllib.parse
 
 import pytest
@@ -131,14 +131,17 @@ def test_callback_github_error(configured, monkeypatch):
 def test_dashboard_redirect_carries_token(configured):
 	assert oauth.dashboard_redirect("tok123") == "https://web.example.net?token=tok123"
 
+
 def test_callback_github_skips_unverified_primary_email(configured, monkeypatch):
 	# A primary-but-unverified address must never authenticate; fall through to the verified one.
 	state = _state_of(oauth.start("github"))
 	monkeypatch.setattr(oauth, "_post_json", lambda *a, **k: {"access_token": "tok"})
+
 	def fake_get(url, token):
 		if url.endswith("/user/emails"):
 			return [{"email": "spoof@evil.co", "primary": True, "verified": False}, {"email": "real@example.com", "primary": False, "verified": True}]
 		return {"email": None, "name": None, "login": "ghuser"}
+
 	monkeypatch.setattr(oauth, "_get_json", fake_get)
 	email, name = oauth.callback("github", "code", state)
 	assert email == "real@example.com" and name == "ghuser"

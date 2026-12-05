@@ -1,7 +1,4 @@
-"""Users store: PBKDF2 hashing, register/login validation, session lifecycle, OAuth find-or-create.
-
-Cosmos is faked with an in-memory dict implementing read_item/create_item/replace_item/query_items.
-"""
+"""Users store: PBKDF2 hashing, register/login validation, session lifecycle, OAuth find-or-create."""
 import pytest
 
 import users
@@ -158,6 +155,7 @@ def test_delete_account_requires_session(fake_users):
 		users.delete_account("")
 	with pytest.raises(users.AuthError):
 		users.delete_account("bogus-token")
+
 
 def test_pending_challenge_expiry_rejected(fake_users):
 	# A pending 2FA token older than PENDING_TTL must fail even with the right code.

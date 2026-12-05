@@ -1,8 +1,4 @@
-"""Pure pandas/numpy analysis of the Diets dataset.
-
-Nothing here talks to Azure, so every function can be unit tested with a plain
-DataFrame. function_app.py loads the blob and hands the DataFrame in.
-"""
+"""Pandas/numpy cleaning and charts for the Diets CSV (no Azure imports)."""
 import numpy as np
 import pandas as pd
 

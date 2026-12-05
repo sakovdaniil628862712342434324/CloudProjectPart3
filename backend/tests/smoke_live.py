@@ -1,14 +1,3 @@
-"""Live Azure smoke test for the deployed Phase 3 stack. Run ON THE VPS after infra/deploy.sh succeeds.
-
-Run: ~/phase3/venv/bin/python backend/tests/smoke_live.py   (from the repo root)
-Reads infra/deployment-outputs.json for the live API URL, then verifies against REAL Azure:
-health (blob + cache), security panel (real config), auth gate, register/login/me/logout against real
-Cosmos DB, TOTP setup/enable/login-verify/disable, diet filter + search + sort + pagination + clusters,
-and v2/v3 dataset uploads through the REAL Event Grid blob trigger (exactly one rebuild per version,
-manifest builtAt changes once, then stays stable). Ends by restoring All_Diets.csv (v1) and erasing the
-smoke account through DELETE /api/auth/account (real GDPR erasure). Prints PASS/FAIL per check; exits
-nonzero on any failure. Re-runnable: an interrupted run leaves the account deletable via the same endpoint.
-"""
 import json
 import os
 import subprocess

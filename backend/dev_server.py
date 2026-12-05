@@ -1,9 +1,4 @@
-"""Serve the function handlers on http://localhost:7071/api without the Functions host (VPS dev only).
-
-Loads local.settings.json the way the host does, then routes /api/<name> to the same decorated
-handlers in function_app.py. Supports GET and POST; the blob trigger is invoked manually via
-python -c "import pipeline; pipeline.rebuild()" or infra/upload-dataset.sh.
-"""
+"""Local HTTP shim for function_app handlers at /api/* (no Azure Functions host)."""
 import argparse
 import json
 import os
